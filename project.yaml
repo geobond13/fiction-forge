@@ -48,6 +48,32 @@ scanner:
     high: 6.0
     medium: 3.0
 
+voice:
+  # Target em-dash density for emdash_reduce.py, in em-dashes per 1,000 words.
+  # Measure your target author's rate first (count em-dashes in a few of their
+  # chapters) before trusting this default — 0.5/1k is a sparse style where
+  # em-dashes are reserved almost exclusively for dialogue interruptions.
+  emdash_per_1k: 0.5
+
+repetition:
+  window: 5                  # comparison window in chapters; repeats farther apart than this are ignored
+  ngram_sizes: [4, 5, 6]     # n-gram sizes (in words) for cross-chapter phrase matching
+  stopgram_threshold: 15     # phrases appearing in this many+ chapters are treated as background style, not flagged
+  fuzzy_threshold: 0.85      # similarity ratio (0-1) above which two dialogue lines count as near-duplicates
+  min_dialogue_words: 6      # dialogue lines shorter than this (words) are skipped by fuzzy matching
+  distinctive_phrases: []    # short 2-3 word signature phrases (too short for n-grams) to always track
+    # - "ghost of a smile"
+  motif_allowlist: []        # intentional motifs; matches containing these are downgraded to INFO
+    # - "it was night again"
+  extra_stopgrams: []        # additional common phrases to skip, on top of the built-in generic list
+    # - "the heart of the"
+  extra_detail_categories: []  # extra concrete-detail trackers: [category, subcategory, regex]
+    # Regex group 1 (if present) should capture the qualifying adjective so the
+    # scanner can flag conflicts (e.g. "red cloak" in ch 3 vs "green cloak" in ch 5).
+    # - ["object", "sword", "\\b(long|short|rusted|silver)\\s+sword\\b"]
+  extra_dialogue_beats: []   # extra dialogue-beat fingerprints: [beat_type, regex]
+    # - ["prophecy_mention", "\"[^\"]*(?:prophecy|foretold)[^\"]*\""]
+
 images:
   manifest: "chapter-images.json"
   output_dir: "images"

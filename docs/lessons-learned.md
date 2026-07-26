@@ -1,6 +1,20 @@
 # Lessons Learned
 
-Practical insights from building and editing [The Third Silence](https://thethirdsilence.com) — a 286,000-word, 111-chapter novel — using AI-assisted parallel editing with Claude Code. Part of the [Galleys.ai](https://galleys.ai) toolkit.
+Practical insights from building and editing [The Third Silence](https://thethirdsilence.com) — a ~289,000-word, 105-chapter novel taken through nine editorial programs — using AI-assisted parallel editing with Claude Code. Part of the [Galleys.ai](https://galleys.ai) toolkit.
+
+## The v2 Lessons (the expensive ones)
+
+These came from the five months *after* this doc was first written, and they outrank everything below.
+
+**1. Linters don't verify books. Readers with ledgers do.** After five scanner-driven editorial passes, one front-to-back cold read carrying a rolling state ledger found **191 real issues the automated passes had missed** — timeline drift, props in two places, characters knowing things early. Every one was an *accumulating-state* error, structurally invisible to memoryless tools. Scanners are regression fences; discovery is the [cold-read protocol](cold-read.md).
+
+**2. Measure the target voice before you "de-AI" anything.** Generic advice (kill adverbs, cut similes) pushed the manuscript to half its target author's adverb rate and a quarter of the simile rate — sanding off the author's actual fingerprints while chasing the machine's. Build a per-1k-word profile from the target corpus and edit *toward* it, both directions. See [voice-matching.md](voice-matching.md).
+
+**3. There is a subtraction ceiling.** Cut-only passes stop improving a manuscript at some point; after that, further cuts remove voice, not flab. Late-stage passes should be word-count-neutral — substitution, not deletion.
+
+**4. Context management is the real craft.** Markdown files as external memory — category-split continuity ledgers, a promise register with HOT/WARM/COLD temperatures, a do-not-re-explain register, and a `NEXT:` resume marker so every fresh session knows where the last one stopped. This is what lets a bounded context window do unbounded-length work. See [context-management.md](context-management.md).
+
+**5. Chapter numbers rot; scene IDs don't.** Every cross-reference keyed to a chapter number broke on the first renumbering. Stable scene IDs with a regenerable chapter-number mapping survive restructuring.
 
 ## The Big Picture
 
@@ -67,6 +81,8 @@ Short chapters (under 1,500 words) produce inflated density scores. A single em-
 
 Track every plant immediately. It's tempting to plant a detail and figure out the payoff later, but in a long manuscript with many agents, "later" never comes. Update `reference/foreshadowing.md` after every drafting session. Before writing climactic chapters, review all `planted` threads and decide which need resolution.
 
+**And know that the flat table will die.** On the case-study project, the plant/payoff table keyed on chapter numbers didn't survive the first renumbering, and after a re-plot it was quietly abandoned mid-project. What replaced it: a **promise register** (each promise with a HOT/WARM/COLD temperature and a stable scene-ID anchor) living inside the reader ledger, plus per-program plant-delta files. If your book will ever be restructured — it will — start with the register.
+
 ## Technical Insights
 
 ### MCP Server Startup
@@ -96,4 +112,4 @@ If you need to renumber (after adding or removing chapters), use a two-pass appr
 1. Rename all files to temporary names (`temp_01.md`, `temp_02.md`, ...)
 2. Rename temporaries to final names (`01_New_Title.md`, `02_New_Title.md`, ...)
 
-Single-pass renaming fails when source and target names overlap.
+Single-pass renaming fails when source and target names overlap. This is now automated: `python tools/renumber.py --dry-run` (then `--apply`) does both passes and updates in-file `# Chapter NN:` headers. Remember that renumbering silently breaks every chapter-number reference in your notes and ledgers — regenerate concordances afterward, or key references to scene IDs instead.

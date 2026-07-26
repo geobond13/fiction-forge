@@ -1,15 +1,18 @@
 # The Parallel-Agent Editorial Workflow
 
-This workflow was developed while creating [The Third Silence](https://thethirdsilence.com), a 286k-word novel edited across 5 complete passes with parallel Claude agents. It describes how to use Claude Code with fiction-forge to write, edit, and polish a novel-length manuscript using parallel AI agents.
+This workflow was developed while creating [The Third Silence](https://thethirdsilence.com), a ~289k-word novel edited across nine editorial programs with parallel Claude agents. It describes how to use Claude Code with fiction-forge to write, edit, and polish a novel-length manuscript using parallel AI agents.
+
+> **v2 revision note.** The first version of this workflow ended at "re-run the scanner until everything is LOW." That was wrong, and the project that produced this toolkit proved it: after five scanner-driven passes, a single front-to-back **cold read carrying a state ledger found 191 issues the automated passes had missed** — timeline drift, prop custody, knowledge-state slips. Scanners are regression fences; discovery is a reader with a ledger. The workflow below keeps the wave pattern (it works) but changes what "verified" means. See [cold-read.md](cold-read.md) and [context-management.md](context-management.md).
 
 ## Overview
 
-The workflow has four phases:
+The workflow has five phases:
 
-1. **Foundation** — Build reference docs before writing
+1. **Foundation** — Distill sources, build reference docs, and plan the ending first
 2. **Drafting** — Write with context from the MCP server
 3. **Editorial passes** — Systematic improvement in waves
-4. **Polish** — Final voice consistency and continuity verification
+4. **Polish** — Voice consistency (measured, not guessed) and continuity
+5. **Cold-read verification** — A ledger-carrying front-to-back read before you call it done
 
 ## Phase 1: Foundation
 
@@ -32,13 +35,21 @@ For every significant character, document:
 - What they notice vs. what they miss
 - How they change across the story (state timeline)
 
+### Distill Your Sources (continuations, sequels, adaptations)
+
+If you're writing into an existing world — someone else's or your own earlier volumes — distill the source text into structured reference *before* drafting: a plot summary, a character encyclopedia with per-arc state, an unresolved-threads list, and a worldbuilding/voice reference. Use `templates/corpus_extraction_prompt.md` chunk by chunk. The model's training-data knowledge of a famous work covers trivia, not *state* — what a character knows in chapter 30, who holds which object — and state only exists in files you build. See [context-management.md](context-management.md).
+
+### Write the Ending First
+
+Before drafting chapter one, write the ending in detail and build a **promise register**: every promise the story (or its source material) has made, with the chapter where it will be paid off and a HOT/WARM/COLD temperature. Long-form fiction is promise management; when the payoff table exists first, the middle stops being a swamp, and any later re-plot has a spine to check itself against. Planning a sequel? `templates/sequel_concept.md` is the end-state-first version of the same discipline.
+
 ### Outline
 
 Build your master outline in `reference/outline.md` before drafting. Include:
 
 - Chapter-by-chapter plan with POV, location, word count targets
 - Part structure (which chapter starts each part)
-- Key plot beats and their chapter assignments
+- Key plot beats and their chapter assignments — each promise-register payoff mapped to its chapter
 
 ## Phase 2: Drafting with Context
 
@@ -114,12 +125,14 @@ Rules:
 ```
 
 #### Phase 2: Voice Surgery
-**Goal**: Eliminate AI writing fingerprints.
+**Goal**: Eliminate AI writing fingerprints — *against a measured target, not folklore.*
 
 Focus on patterns that make prose sound machine-generated:
 - `found_myself`, `something_like`, `or_perhaps` — AI favorites
 - `show_then_tell` — showing a moment, then explaining it
 - `emotional_softening` — defusing tension the reader should feel
+
+**Warning learned the hard way:** if you're matching a specific voice (a target author's, or your own), build a measured per-1k-word profile from the target corpus *first* and edit toward it. Generic de-AI advice ("kill adverbs, cut similes") pushed the case-study manuscript to **half** its target author's adverb rate and a **quarter** of the simile rate — sanding off the author's real fingerprints while chasing the machine's. Some metrics need to go *up*. See [voice-matching.md](voice-matching.md).
 
 #### Phase 3: Structural Pass
 **Goal**: Fix pacing, transitions, and chapter-level architecture.
@@ -140,14 +153,17 @@ python tools/prose_scanner.py --chapter 15
 
 This shows exact line numbers and context for each match.
 
-#### Phase 5: Verification
+#### Phase 5: Regression Check
 **Goal**: Confirm all fixes hold and no new issues were introduced.
 
 ```bash
 python tools/prose_scanner.py --summary
+python tools/repetition_scanner.py
 ```
 
 All chapters should be LOW or MEDIUM. Any remaining HIGH chapters get one final targeted pass.
+
+**This is not verification of the book — it's verification of the pass.** A clean scanner report means your edits didn't reintroduce tics. It says nothing about timeline drift, prop custody, knowledge-state errors, or unpaid promises, because scanners are memoryless and those defects accumulate across chapters. Verification of the *book* is the cold read (below).
 
 ### The Wave Pattern for Parallel Editing
 
@@ -236,6 +252,10 @@ python tools/publish.py --count
 ```
 
 Compare against your targets. Adjust if needed.
+
+## Phase 5: Cold-Read Verification
+
+After every editorial program — and always before release — run the full protocol in [cold-read.md](cold-read.md): a reader-persona charter, a rolling state ledger (clock table, promise register, knowledge map, prop custody), an append-only issue log, and batch reports. It costs about a week of sittings at 290k words. On the case-study project it found 191 real issues that five scanner-driven passes had missed; that ratio settles the argument. Fix from the issue log (respecting the AUTO-FIX vs PROPOSE tiers), re-run the scanners as a regression fence, and *then* the book is verified.
 
 ## Practical Tips
 

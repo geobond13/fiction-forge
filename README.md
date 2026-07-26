@@ -6,33 +6,51 @@
 
 **AI-assisted novel writing toolkit** | A [Galleys.ai](https://galleys.ai) project
 
-Prose pattern scanner, MCP context server, multi-format publisher, and a battle-tested editorial workflow for novel-length manuscripts. Works with [Claude Code](https://claude.ai/claude-code).
+MCP story-bible context server, a cold-read verification protocol, measured voice-matching, prose/repetition scanners, and a multi-format publisher — a battle-tested system for novel-length manuscripts. Works with [Claude Code](https://claude.ai/claude-code).
 
 ---
 
-AI-generated prose has fingerprints — em-dashes everywhere, show-then-tell constructions, hedging language, premature emotional resolution. At novel length, these patterns compound into something that reads unmistakably machine-generated. fiction-forge detects 24 of these patterns, gives your AI editor real-time access to your story bible, and provides measurable targets for editing. It was built to de-fingerprint a 286,000-word novel — and it worked.
+**v2 (2026-07): what shipping a ~289,000-word novel actually taught us.** v1 of this toolkit was built on a belief: scan for AI fingerprints, fix in parallel waves, and the manuscript converges. That got the book shipped — and then a single front-to-back cold read, carried out with a running state ledger, found **191 real issues that five automated editorial passes had missed**: timeline drift, props in two places, characters knowing things before they learn them. None of it is visible to a linter, because linters are memoryless and novels break through *accumulating state*.
+
+So v2 reframes the toolkit around what actually worked:
+
+1. **Context is the product.** The MCP server and the markdown memory system (ledgers, registers, resume markers) are what make novel-scale AI work possible in a bounded context window.
+2. **Discovery is a reader with a ledger.** The cold-read protocol (charter + ledger + append-only issue log) is the verification step that finds what matters.
+3. **Scanners are regression fences.** Still shipped, still useful — for verifying that an edit pass didn't reintroduce tics. Not for discovery.
+4. **Voice is measured, not guessed.** Build a per-1k-word profile from your target corpus and edit *toward* it. (Generic de-AI advice — kill adverbs, cut similes — made our case-study prose measurably *less* like its target author. Measure first.)
 
 ---
 
 ## What's Included
 
 **Tools**
-- **Prose Scanner** — Detects 24 overused patterns (em-dashes, similes, AI fingerprints, voice drift) with severity scoring and cluster detection
-- **MCP Context Server** — Gives Claude Code real-time access to your story bible, character profiles, continuity rules, and foreshadowing threads
-- **Publisher** — Compiles markdown chapters into EPUB, PDF, HTML with cover images, part dividers, and professional typography
+- **MCP Context Server** — Gives Claude Code real-time access to your story bible: `get_character(name, chapter)` with timeline-scoped knowledge, `get_chapter_context`, `search_bible`, `check_continuity`, `get_foreshadowing`
+- **Prose Scanner** — Detects 24 overused patterns (em-dashes, similes, AI fingerprints) with severity scoring and cluster detection
+- **Repetition Scanner** — Cross-chapter n-gram matching, concrete-detail conflict detection, dialogue-beat fingerprinting — the accumulating-pattern layer the prose scanner can't see
+- **Em-dash Reducer** — Rule-based rewriter calibrated to a measured target density (keeps dialogue interruptions, rewrites connector dashes)
+- **Renumberer** — Two-pass chapter renumbering (temp names first) that updates in-file headers without collisions
+- **Publisher** — Compiles markdown chapters into EPUB, PDF, HTML with cover images, part dividers, professional typography
 - **Image Generator** — Batch DALL-E 3 illustration generator with rate limiting and manifest tracking
 
+**The Cold-Read Protocol** *(new in v2 — start here for verification)*
+- A reader-persona charter, a rolling state ledger (clock table, promise register, knowledge map, prop custody), an append-only issue log with severity taxonomy, and per-batch reports — the discovery pass that catches what linters structurally cannot. [docs/cold-read.md](docs/cold-read.md)
+
 **Templates**
-- Story bible, character profiles, foreshadowing ledger, chapter template, editorial notes format, master outline
+- Cold read: `read_charter.md`, `reader_ledger.md`, `issues.md`, `batch_report.md`
+- Planning: `sequel_concept.md` (end-states, carried threads, scene-ID map), `answer_key.md` (private canon rule sheet), `corpus_extraction_prompt.md` (distill source novels into structured reference)
+- Foundation: story bible, character profiles, foreshadowing ledger, chapter template, editorial notes, master outline
 
 **Presets**
 - Literary fiction and genre fiction pattern presets with configurable thresholds
-- Style profiles (Rothfuss, Sanderson) as examples
+- Style profiles as examples — but see [docs/voice-matching.md](docs/voice-matching.md): a measured profile from your target corpus beats any hand-written preset
 
 **Documentation**
-- Complete workflow guide for parallel-agent editorial passes
-- Prose pattern reference, MCP server deep dive, publishing guide
-- Lessons learned from a real 286k-word project
+- [Cold-Read Protocol](docs/cold-read.md) — ledger-carrying verification: why and how *(new)*
+- [Context Management](docs/context-management.md) — the markdown-file memory pattern for novel-scale work *(new)*
+- [Voice Matching](docs/voice-matching.md) — measure the target corpus, diff, edit toward it *(new)*
+- [Workflow Guide](docs/workflow.md) — the full process, foundation through verification
+- [Prose Patterns](docs/prose-patterns.md), [MCP Server](docs/mcp-server.md), [Story Bible Guide](docs/story-bible-guide.md), [Publishing](docs/publishing.md)
+- [Lessons Learned](docs/lessons-learned.md) — practical insights from the case-study project
 
 ## Quick Start
 
@@ -44,9 +62,10 @@ pip install -r requirements.txt
 
 1. Edit `project.yaml` with your book's title, author, and part structure
 2. Copy `templates/chapter.md` to `book/01_First_Chapter.md` and start writing
-3. Populate `reference/bible.md` with your story's voice rules and canon decisions
+3. Populate `reference/bible.md` with your story's voice rules and canon decisions (adapting an existing world? start with `templates/corpus_extraction_prompt.md`)
 4. Run `python tools/prose_scanner.py --summary` to scan for pattern issues
 5. Open Claude Code in the project — the MCP server starts automatically
+6. Before you call anything finished: run a cold read ([docs/cold-read.md](docs/cold-read.md))
 
 ## Architecture
 
@@ -54,79 +73,41 @@ pip install -r requirements.txt
 project.yaml          Single config file — all tools read from here
      |
      ├── tools/
-     │   ├── fiction_mcp.py      MCP server (5 tools for Claude Code)
-     │   ├── prose_scanner.py    Pattern detection + severity reports
-     │   ├── publish.py          Markdown → EPUB / PDF / HTML
-     │   └── generate_images.py  DALL-E 3 batch illustration generator
+     │   ├── fiction_mcp.py           MCP server (5 tools for Claude Code)
+     │   ├── prose_scanner.py         Pattern detection + severity reports
+     │   ├── repetition_scanner.py    Cross-chapter n-grams, detail conflicts, beat fingerprints
+     │   ├── emdash_reduce.py         Rule-based em-dash rewriter (config-calibrated)
+     │   ├── renumber.py              Two-pass chapter renumbering
+     │   ├── publish.py               Markdown → EPUB / PDF / HTML
+     │   └── generate_images.py       DALL-E 3 batch illustration generator
      │
-     ├── presets/
-     │   ├── patterns/           Prose pattern definitions (YAML)
-     │   └── style_profiles/     Author style references
-     │
-     ├── reference/              Your story's source of truth
-     │   ├── bible.md            Story bible
-     │   ├── characters.md       Character profiles
-     │   ├── foreshadowing.md    Plant/payoff tracking
-     │   └── continuity.md       Timeline and state tracking
-     │
-     ├── book/                   Your chapters (00_Prologue.md, 01_Title.md, ...)
-     ├── templates/              Blank templates for new files
-     └── docs/                   Process documentation
+     ├── presets/                     Pattern definitions + example style profiles
+     ├── reference/                   Your story's source of truth (bible, characters,
+     │                                foreshadowing, continuity)
+     ├── book/                        Your chapters (00_Prologue.md, 01_Title.md, ...)
+     ├── templates/                   Blank templates — incl. the cold-read document set
+     └── docs/                        Process documentation
 ```
 
 ## The Workflow
 
-The core editorial process uses **parallel AI agents** coordinated by the prose scanner:
-
-1. **Foundation** — Build your story bible and outline before writing
+1. **Foundation** — Distill your source material, build the bible, and **write the ending first** (the promise register is the spine of the book)
 2. **Draft** — Write chapters with MCP context keeping agents grounded
-3. **Scan** — Identify problem chapters by severity tier
-4. **Fix in waves** — Launch parallel agents on non-overlapping files
-5. **Re-scan** — Verify fixes, catch new issues introduced by agents
-6. **Polish** — Sequential voice consistency pass
+3. **Edit in waves** — Scan, then launch parallel agents on non-overlapping files; re-scan as a regression fence
+4. **Match voice by measurement** — Profile the target corpus, diff, edit toward it (both directions)
+5. **Verify with a cold read** — A ledger-carrying front-to-back read is the only pass that catches accumulating-state errors
 
 See [docs/workflow.md](docs/workflow.md) for the complete process.
 
-### Scanner Output
-
-```
-================================================================================
-  Prose Pattern Scan — 45 chapters
-================================================================================
-
-  Tiers: CRITICAL=2  HIGH=5  MEDIUM=12  LOW=26
-
-  Pattern                   Count   Density    Target
-  -------------------------------------------------------
-  em_dash                     142     0.87/1k    1.00/1k
-  like_a_an                    89     0.55/1k    0.60/1k
-  found_myself                 12     0.07/1k    0.15/1k
-  show_then_tell                8     0.05/1k    0.10/1k
-
-  Ch    File                           Words  Score Tier     Top issues
-  ----  ---------------------------    -----  ----- ----     ----------
-  12    12_The_Storm.md                3,421   14.2 CRITICAL em_dash=2.3/1k, 3 clusters
-  23    23_Aftermath.md                2,890    8.1 HIGH     show_then_tell=0.4/1k
-```
-
 ## Case Study: The Third Silence
 
-fiction-forge was developed and battle-tested on [The Third Silence](https://thethirdsilence.com), a 286,000-word, 111-chapter fan completion of Patrick Rothfuss's Kingkiller Chronicle.
+fiction-forge was developed and battle-tested on [The Third Silence](https://thethirdsilence.com), a ~289,000-word, 105-chapter fan continuation of Patrick Rothfuss's Kingkiller Chronicle (free, non-commercial, AI use disclosed).
 
-- 5 complete editorial passes using parallel Claude agents
-- 24 chapters expanded, 8 new chapters written with AI assistance
-- 60+ chapters modified across the editorial fix plan
-- Prose scanner identified and fixed 2,000+ pattern overuses
-
-## Documentation
-
-- [Getting Started](docs/getting-started.md) — Setup and first steps
-- [Workflow Guide](docs/workflow.md) — The parallel-agent editorial process
-- [Prose Patterns](docs/prose-patterns.md) — Understanding the scanner
-- [MCP Server](docs/mcp-server.md) — Context server deep dive
-- [Story Bible Guide](docs/story-bible-guide.md) — Building effective reference docs
-- [Publishing](docs/publishing.md) — Multi-format output
-- [Lessons Learned](docs/lessons-learned.md) — Practical insights from a real project
+- **9 editorial programs** over the project's life: pattern waves, consolidation (−80k words from the 388k draft), two full ledger-carrying cold reads, a structural re-plot, and a measured voice pass
+- The cold reads found **191 issues** (first read) that five automated passes had missed — the finding v2 is built on
+- The measured voice pass exposed prose tics at up to **8.3×** the target author's rate — and generic de-AI edits that had pushed adverbs to **half** the target rate
+- Blind tag-removal test after the voice pass: 5/6 scenes with every character identifiable by voice alone
+- A second volume is in progress, planned with `templates/sequel_concept.md`
 
 ## Requirements
 

@@ -83,6 +83,31 @@ def get_scanner_config(config: dict) -> dict:
     }
 
 
+def get_voice_config(config: dict) -> dict:
+    """Get voice/style targets used by rewrite tools."""
+    v = config.get("voice") or {}
+    return {
+        "emdash_per_1k": float(v.get("emdash_per_1k", 0.5)),
+    }
+
+
+def get_repetition_config(config: dict) -> dict:
+    """Get cross-chapter repetition scanner configuration."""
+    r = config.get("repetition") or {}
+    return {
+        "window": int(r.get("window", 5)),
+        "ngram_sizes": [int(n) for n in (r.get("ngram_sizes") or [4, 5, 6])],
+        "stopgram_threshold": int(r.get("stopgram_threshold", 15)),
+        "fuzzy_threshold": float(r.get("fuzzy_threshold", 0.85)),
+        "min_dialogue_words": int(r.get("min_dialogue_words", 6)),
+        "distinctive_phrases": [str(p).lower() for p in (r.get("distinctive_phrases") or [])],
+        "motif_allowlist": [str(p).lower() for p in (r.get("motif_allowlist") or [])],
+        "extra_stopgrams": [str(p).lower() for p in (r.get("extra_stopgrams") or [])],
+        "extra_detail_categories": [tuple(d) for d in (r.get("extra_detail_categories") or [])],
+        "extra_dialogue_beats": [tuple(b) for b in (r.get("extra_dialogue_beats") or [])],
+    }
+
+
 def get_images_config(config: dict) -> dict:
     """Get image generation configuration."""
     img = config.get("images", {})
